@@ -1,0 +1,9 @@
+fastapi>=0.111
+uvicorn[standard]>=0.29
+sentence-transformers>=2.7
+chromadb>=0.5
+transformers>=4.40
+# WHY cpu-only torch: keeps Docker image ~1 GB lighter; GPU flag easy to add later
+torch>=2.2
+prometheus-client>=0.20
+pydantic>=2.7

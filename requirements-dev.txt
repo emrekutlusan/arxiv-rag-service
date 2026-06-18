@@ -1,0 +1,9 @@
+# WHY separate from requirements.txt: CI installs only these ~small packages.
+# torch / sentence-transformers (~2 GB) are never downloaded in CI.
+# All app code that CI imports uses lazy ML imports (inside __init__).
+fastapi>=0.111
+pydantic>=2.7
+prometheus-client>=0.20
+httpx>=0.27
+pytest>=8.2
+ruff>=0.4
