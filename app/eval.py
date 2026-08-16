@@ -97,13 +97,27 @@ NO_ANSWER: list[str] = [
 ]
 
 
-def recall_at_k(engine: RAGEngine, k: int) -> float:
-    """Fraction of answerable queries whose gold paper is in the top-k results."""
+# The ANSWERABLE list is ordered: the first N_TYPE_A are paraphrase queries,
+# the rest are terminology-shift queries. Keeping the split here lets report()
+# break recall down by difficulty — the aggregate number alone hides that
+# paraphrase retrieval is near-perfect while terminology-shift is the weak spot.
+N_TYPE_A = 21
+TYPE_A = ANSWERABLE[:N_TYPE_A]          # paraphrase
+TYPE_B = ANSWERABLE[N_TYPE_A:]          # terminology-shift
+
+
+def recall_at_k(engine: RAGEngine, k: int, subset: list[tuple[str, str]] | None = None) -> float:
+    """Fraction of queries whose gold paper is in the top-k results.
+
+    subset defaults to the full answerable set; pass TYPE_A / TYPE_B to break
+    the score down by query difficulty.
+    """
+    queries = ANSWERABLE if subset is None else subset
     hits = sum(
         any(gold in r.source for r in engine.retrieve(q, k=k))
-        for q, gold in ANSWERABLE
+        for q, gold in queries
     )
-    return hits / len(ANSWERABLE)
+    return hits / len(queries)
 
 
 def no_answer_top_scores(engine: RAGEngine, k: int = 1) -> list[float]:
@@ -137,6 +151,17 @@ def report() -> None:
     for k in (1, 3, 5, 10):
         score = recall_at_k(engine, k=k)
         print(f"  recall@{k:<2}: {score:.3f}  ({round(score * n)}/{n})")
+    print()
+
+    # WHY the split: the aggregate hides that paraphrase queries retrieve almost
+    # perfectly, while terminology-shift (synonyms absent from the abstract) is
+    # where embedding retrieval degrades in a large corpus — the actionable finding.
+    print(f"recall@k by query type   (A=paraphrase n={len(TYPE_A)}, "
+          f"B=terminology-shift n={len(TYPE_B)})")
+    print("        recall@1  @3     @5     @10")
+    for name, subset in (("A", TYPE_A), ("B", TYPE_B)):
+        scores = [recall_at_k(engine, k=k, subset=subset) for k in (1, 3, 5, 10)]
+        print(f"  type {name}: " + "  ".join(f"{s:.3f}" for s in scores))
     print()
 
     ans = answerable_top_scores(engine)
